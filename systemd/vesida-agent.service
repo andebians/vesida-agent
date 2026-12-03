@@ -1,0 +1,16 @@
+[Unit]
+Description=Vesida OpTA Node Agent
+After=network-online.target time-sync.target
+Wants=network-online.target time-sync.target
+
+[Service]
+Type=simple
+User=admin
+WorkingDirectory=/home/admin/vesida-agent
+ExecStart=/home/admin/vesida-agent/.venv/bin/vesida-agent run --config /home/admin/vesida-agent/configs/agent.yaml
+Restart=on-failure
+RestartSec=5
+MemoryHigh=6G
+
+[Install]
+WantedBy=multi-user.target

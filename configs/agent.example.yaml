@@ -1,0 +1,77 @@
+# Example vesida-agent configuration (single-camera Pi 5 OpTA node)
+node_id: "VESIDA-NODE-0"
+
+site:
+  name: "bench"
+  latitude_deg: 47.3769
+  longitude_deg: 8.5417
+  elevation_m: 408.0
+
+camera:
+  # "picamera2" on Raspberry Pi 5, or "synthetic" for offline/bench testing
+  backend: "picamera2"
+  camera_num: 0
+  width: 1920
+  height: 1080
+  bit_depth: 12
+  fps: 25.0
+  ae_enable: true
+  exposure_us: 20000
+  analogue_gain: 1.0
+  # "raw" (full sensor array) or "bin2x2" (2x2 sum/average for faster stacking)
+  frame_mode: "bin2x2"
+  # Calibration metadata for I-01 FITS headers
+  gain_e_adu: 1.0
+  instrume: ""  # auto-filled from camera model when empty
+
+timing:
+  # "ntp" (systemd-timesyncd / chrony) today; "gnss_pps" interface reserved for I-05
+  source: "ntp"
+  max_offset_ms: 50.0
+  poll_interval_s: 10.0
+
+schedule:
+  # "manual" (start/stop from UI or CLI), "always" (run continuously), or "twilight" (night window)
+  mode: "manual"
+  sun_altitude_limit_deg: -12.0
+
+stack:
+  # Experiment freely with stack size: window_seconds * fps frames per reduction window
+  window_seconds: 2.0
+  # "pipeline" (run_pipeline), "track_and_stack" (run_track_and_stack), or "windowed"
+  mode: "pipeline"
+  # false = fast per-frame streak linking; true = blind shift-and-add stacking
+  stacking_enabled: false
+  # Solve WCS once per window and share star_matches across frames (~100x faster on Pi 5)
+  shared_window_wcs: true
+  seed_binning: 4
+  velocity_max_px_s: 160.0
+  velocity_step_px_s: 40.0
+  max_queued_windows: 2
+  # Optional pointing hint for astrometric solving (when disabled, defaults to site zenith)
+  pointing:
+    enabled: false
+    ra_deg: 180.0
+    dec_deg: 45.0
+    pixel_scale_arcsec: 20.0
+    radius_deg: 2.0
+    mag_limit: 12.0
+  # Optional custom opta-pipeline YAML override path (null = opta-pipeline defaults)
+  pipeline_config_path: null
+
+buffer:
+  # In-RAM ring buffer of recent frames (for future multi-minute retention / on-demand FITS export)
+  retention_seconds: 60.0
+  max_ram_mb: 512.0
+  save_fits_on_detection: false
+
+spool:
+  directory: "/home/admin/vesida-agent/spool"
+  originator: "VESIDA"
+  max_disk_mb: 256.0
+  upload_url: ""  # reserved for vesida-platform ingest endpoint
+
+web:
+  host: "0.0.0.0"
+  port: 8080
+  jpeg_quality: 80

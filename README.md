@@ -1,37 +1,47 @@
 # vesida-agent
 
-Part of [Project Vesida](https://github.com/project-vesida). AGPL-3.0. **Roadmap only: no code yet.**
+Part of [Project Vesida](https://github.com/project-vesida). AGPL-3.0.
 
-The Vesida agent runs one optical array. It coordinates the array's OpTA nodes (or compatible
-cameras that can write I-01 frames) and turns their observations into an unattended contribution
-to the shared catalog.
+Autonomous single-camera OpTA node agent for Raspberry Pi 5 (and Linux dev hosts).
+Coordinates one camera per node, keeps frame capture, ring buffering, and windowed
+stacking/detection in RAM via [opta-pipeline](https://github.com/project-vesida/opta-pipeline),
+spools I-02 JSON and CCSDS TDM outputs locally, and exposes a minimal Config & Health Web UI.
 
-## What it will do
+## Architecture
 
-Each night, on the array controller:
+One `vesida-agent` instance owns one camera node (`OpTA.SCALE`: build an array by deploying
+multiple Pi 5 nodes at a site):
 
-1. **Schedule**: compute twilight and the observable window for the site; gate on weather where a sensor exists.
-2. **Capture**: drive the camera daemon that writes I-01 FITS frames with GNSS-disciplined `DATE-OBS` (interfaces I-01 and I-05 in [opta-engineering/SYSTEMS.md](https://github.com/project-vesida/opta-engineering/blob/main/SYSTEMS.md)).
-3. **Reduce**: run [opta-pipeline](https://github.com/project-vesida/opta-pipeline) on the night's frames and export CCSDS TDM.
-4. **Upload**: sign the TDM with the station key and push it to [vesida-platform](https://github.com/project-vesida/vesida-platform), with retry and local spooling when offline.
-5. **Report**: heartbeat, disk and temperature health, nightly counts; accept over-the-air updates of the image.
+```text
+FrameSource (Picamera2 / Synthetic) + TimeSource (NTP now, GNSS PPS I-05 later)
+  └──► Capture Thread ──► In-RAM Ring Buffer (configurable seconds / MB, on-demand I-01 FITS dump)
+         │
+         ├──► Configurable Stack Window Queue (in RAM) ──► PipelineRunner (opta-pipeline library)
+         │                                                   └──► LocalSpool (I-02 JSON + CCSDS TDM)
+         └──► Optional MJPEG Preview Tap (Focus Bench)
 
-The agent depends on opta-pipeline as a library and copies none of its code: the pipeline stays
-Apache-2.0, the agent is AGPL-3.0.
+Web Server (stdlib HTTP + vanilla SPA): Health, NTP status, YAML Config Editor, Live Bench, Spool
+```
 
-## Why AGPL
+`vesida-agent` imports `opta-pipeline` strictly as an external library (Apache-2.0) and copies none
+of its code.
 
-A station image that is modified and run for a closed network must publish its changes. That is
-the point of Vesida: the network cannot be taken closed.
+## Quickstart (Raspberry Pi 5)
 
-## Roadmap
+```bash
+python3 -m venv --system-site-packages .venv
+.venv/bin/pip install --no-cache-dir -e ".[dev]"
 
-1. Define the array configuration and service boundaries.
-2. Implement capture, scheduling, local spooling, and health reporting.
-3. Integrate `opta-pipeline` and signed TDM upload.
-4. Package a reproducible array-controller image with safe remote updates.
+cp configs/agent.example.yaml configs/agent.yaml
+.venv/bin/vesida-agent run --config configs/agent.yaml
+```
 
-## Get involved
+Open `http://<pi-ip>:8080` in a browser to configure the node, check NTP/thermal/stack health,
+focus the lens in **Live Preview**, and start/stop quasi-realtime stacking.
 
-Open an issue on this repository for any of the five components above. The capture daemon and the
-GNSS timestamp path are the first two things a contributor with a Pi and a camera can start on.
+## Verification
+
+```bash
+.venv/bin/ruff check src tests
+.venv/bin/pytest
+```

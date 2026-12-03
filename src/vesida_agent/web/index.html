@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VESIDA // Node Console</title>
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #10141b;
+    --surface-2: #151b24;
+    --border: #222a36;
+    --border-hi: #344154;
+    --text: #e2e8f0;
+    --muted: #7f8ea3;
+    --dim: #526075;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --bad: #ef4444;
+    --info: #60a5fa;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  /* Header */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 18px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    color: var(--text);
+  }
+  .sep { color: var(--dim); font-family: var(--mono); }
+  .node-name { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--text); }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--surface-2);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: var(--muted);
+  }
+  .led { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); display: inline-block; }
+  .pill.RUNNING { border-color: #1c4d30; color: var(--ok); background: #0d1f16; }
+  .pill.RUNNING .led { background: var(--ok); }
+  .pill.BENCH { border-color: #1f3c63; color: var(--info); background: #0f1a2b; }
+  .pill.BENCH .led { background: var(--info); }
+  .pill.ERROR { border-color: #5c2222; color: var(--bad); background: #221010; }
+  .pill.ERROR .led { background: var(--bad); }
+  .pill.SYNTH { border-color: #2b4c7e; color: var(--info); background: #101d31; }
+  .pill.HW { border-color: var(--border); color: var(--text); }
+  .utc-clock {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    padding-left: 4px;
+  }
+
+  .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .divider-v { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+  button {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-family: var(--sans);
+    cursor: pointer;
+    transition: border-color 120ms, background 120ms;
+  }
+  button:hover { border-color: var(--border-hi); background: #1b222e; }
+  button.active { border-color: var(--info); color: #fff; background: #16263d; }
+  button.btn-run { border-color: #1f5c38; color: #bbf7d0; background: #102619; font-weight: 600; }
+  button.btn-run:hover { border-color: var(--ok); }
+  button.btn-stop { border-color: #5c2222; color: #fecaca; background: #211111; }
+  button.btn-stop:hover { border-color: var(--bad); }
+  button.btn-synth { font-family: var(--mono); font-size: 11px; letter-spacing: 0.3px; }
+  button.btn-synth.on { border-color: var(--info); background: #142844; color: #dbeafe; font-weight: 600; }
+  button.sm { padding: 3px 8px; font-size: 11px; }
+
+  /* Tabs */
+  nav {
+    display: flex;
+    gap: 2px;
+    padding: 0 18px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  nav button {
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 9px 14px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  nav button:hover { color: var(--text); background: transparent; }
+  nav button.tab-on { color: var(--text); border-bottom-color: var(--info); font-weight: 600; }
+
+  /* Layout */
+  main { padding: 14px 18px 24px; max-width: 1420px; margin: 0 auto; }
+  .tab { display: none; }
+  .tab.on { display: block; }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .cards-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .split-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 1160px) { .cards-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 900px) {
+    .hero-grid, .split-2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) { .cards-4 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .card-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    border-radius: 5px 5px 0 0;
+  }
+  .card-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card-tag { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .card-body { padding: 11px 12px; flex: 1; }
+
+  /* Key-Value telemetry */
+  .kv {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 5px 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .kv .k { color: var(--muted); }
+  .kv .v { text-align: right; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ok   { color: var(--ok) !important; }
+  .warn { color: var(--warn) !important; }
+  .bad  { color: var(--bad) !important; }
+  .info { color: var(--info) !important; }
+  .dim  { color: var(--muted) !important; }
+
+  /* Thin technical progress bars */
+  .bar-row { margin: 8px 0 6px; }
+  .bar-meta {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .bar-track { height: 4px; background: #080a0e; border: 1px solid var(--border); border-radius: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0%; background: var(--info); transition: width 150ms linear; }
+  .bar-fill.ok { background: var(--ok); }
+  .bar-fill.warn { background: var(--warn); }
+
+  /* Viewport */
+  .viewport {
+    position: relative;
+    background: #040507;
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .viewport img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .viewport.pixelated img { image-rendering: pixelated; }
+  .viewport-placeholder {
+    position: absolute;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--dim);
+    padding: 16px;
+  }
+  .crosshair { position: absolute; inset: 0; pointer-events: none; display: none; }
+  .crosshair.on { display: block; }
+  .crosshair::before, .crosshair::after { content: ""; position: absolute; background: rgba(96, 165, 250, 0.35); }
+  .crosshair::before { left: 50%; top: 0; bottom: 0; width: 1px; }
+  .crosshair::after  { top: 50%; left: 0; right: 0; height: 1px; }
+  .hud-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 12px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Sky dome reticle */
+  .pointing-layout {
+    display: grid;
+    grid-template-columns: 205px 1fr;
+    gap: 12px;
+    align-items: center;
+  }
+  @media (max-width: 560px) { .pointing-layout { grid-template-columns: 1fr; } }
+  .dome-svg { width: 100%; max-width: 205px; height: auto; display: block; margin: 0 auto; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td { padding: 5px 7px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.4px; }
+  tr:last-child td { border-bottom: none; }
+  a { color: var(--info); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Config form */
+  .cfg-section { margin-bottom: 14px; }
+  .cfg-section h3 {
+    margin: 0 0 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 8px 12px;
+  }
+  label.field { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
+  input, select, textarea {
+    background: #0a0c10;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 5px 7px;
+    font-size: 12px;
+    font-family: var(--mono);
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--info); }
+  textarea { width: 100%; min-height: 360px; line-height: 1.45; }
+
+  /* Focus bench tab */
+  .bench-grid { display: grid; grid-template-columns: 1fr 290px; gap: 12px; }
+  @media (max-width: 900px) { .bench-grid { grid-template-columns: 1fr; } }
+  .big-num { font-family: var(--mono); font-size: 26px; font-weight: 700; color: var(--ok); }
+  .msg { font-family: var(--mono); font-size: 11.5px; margin-top: 6px; min-height: 16px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="logo">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+        <circle cx="8" cy="8" r="5.5"/>
+        <line x1="8" y1="0.5" x2="8" y2="4"/>
+        <line x1="8" y1="12" x2="8" y2="15.5"/>
+        <line x1="0.5" y1="8" x2="4" y2="8"/>
+        <line x1="12" y1="8" x2="15.5" y2="8"/>
+      </svg>
+      VESIDA
+    </span>
+    <span class="sep">//</span>
+    <span class="node-name" id="hdrNode">VESIDA-NODE-0</span>
+    <span class="pill" id="hdrMode"><span class="led"></span><span id="hdrModeTxt">IDLE</span></span>
+    <span class="pill HW" id="hdrSource">IMX462</span>
+    <span class="utc-clock" id="hdrUtc">--:--:-- UTC</span>
+    <span class="mono bad" style="font-size:11px" id="hdrErr"></span>
+  </div>
+
+  <div class="actions">
+    <button class="btn-run" onclick="setMode('RUNNING')">Start Pipeline</button>
+    <button onclick="setMode('BENCH')">Focus Bench</button>
+    <button class="btn-stop" onclick="setMode('IDLE')">Stop</button>
+    <span class="divider-v"></span>
+    <button id="btnSynth" class="btn-synth" onclick="toggleSynthetic()">Synthetic Data: OFF</button>
+  </div>
+</header>
+
+<nav>
+  <button class="tab-on" onclick="showTab('overview', this)">Node Overview</button>
+  <button onclick="showTab('bench', this)">Focus Bench</button>
+  <button onclick="showTab('config', this)">Configuration</button>
+  <button onclick="showTab('spool', this)">Spool &amp; Detections</button>
+</nav>
+
+<main>
+  <!-- OVERVIEW TAB -->
+  <section id="tab-overview" class="tab on">
+    <div class="hero-grid">
+      <!-- Live Optical Viewport -->
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title"><span class="led" id="streamLed"></span>Optical Feed</span>
+          <span style="display:flex;gap:4px;align-items:center">
+            <button class="sm" id="btnOvStream" onclick="toggleOverviewStream()">Stream: ON</button>
+            <button class="sm" onclick="setPreview({crop_zoom:1})">1×</button>
+            <button class="sm" onclick="setPreview({crop_zoom:2})">2×</button>
+            <button class="sm" onclick="setPreview({crop_zoom:4})">4×</button>
+            <button class="sm" id="btnOvGray" onclick="toggleGray()">Mono</button>
+          </span>
+        </div>
+        <div class="viewport" id="ovViewport">
+          <div class="viewport-placeholder" id="ovPlaceholder">
+            Sensor idle — click <b>Focus Bench</b>, <b>Start Pipeline</b>, or <b>Synthetic Data</b>
+          </div>
+          <img id="ovImg" alt="">
+          <div class="crosshair on"></div>
+        </div>
+        <div class="hud-strip">
+          <span id="ovHudLeft">sensor: -- | --×--</span>
+          <span id="ovHudRight">fps: -- | exp: -- | gain: --</span>
+        </div>
+      </div>
+
+      <!-- Pointing & Sky Reticle -->
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Pointing &amp; Sky Geometry</span>
+          <span class="card-tag" id="ptSourceTag">zenith</span>
+        </div>
+        <div class="card-body">
+          <div class="pointing-layout">
+            <svg class="dome-svg" viewBox="0 0 220 220" id="skyDome">
+              <!-- Outer horizon 0 deg -->
+              <circle cx="110" cy="110" r="92" fill="#090c11" stroke="#2a3444" stroke-width="1.2"/>
+              <!-- 20 deg OpTA horizon floor -->
+              <circle cx="110" cy="110" r="71.5" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="3 3"/>
+              <!-- 30 deg & 60 deg rings -->
+              <circle cx="110" cy="110" r="61.3" fill="none" stroke="#1e2633" stroke-width="1"/>
+              <circle cx="110" cy="110" r="30.7" fill="none" stroke="#1e2633" stroke-width="1"/>
+              <!-- Crosshairs -->
+              <line x1="110" y1="18" x2="110" y2="202" stroke="#1a2230" stroke-width="1"/>
+              <line x1="18" y1="110" x2="202" y2="110" stroke="#1a2230" stroke-width="1"/>
+              <!-- Cardinal labels (N up, E left = sky view) -->
+              <text x="110" y="13" text-anchor="middle" fill="#7f8ea3" font-family="monospace" font-size="10">N</text>
+              <text x="110" y="216" text-anchor="middle" fill="#526075" font-family="monospace" font-size="10">S</text>
+              <text x="10" y="113" text-anchor="middle" fill="#526075" font-family="monospace" font-size="10">E</text>
+              <text x="210" y="113" text-anchor="middle" fill="#526075" font-family="monospace" font-size="10">W</text>
+              <text x="114" y="42" fill="#475569" font-family="monospace" font-size="8">20°</text>
+
+              <!-- Sun marker -->
+              <g id="sunMarker" transform="translate(110,110)">
+                <circle r="4.5" fill="none" stroke="#f59e0b" stroke-width="1.4"/>
+                <circle r="1.5" fill="#f59e0b"/>
+              </g>
+
+              <!-- Boresight FoV & reticle -->
+              <g id="boreMarker" transform="translate(110,110)">
+                <rect x="-11" y="-7" width="22" height="14" fill="rgba(96,165,250,0.08)" stroke="#60a5fa" stroke-width="1.1"/>
+                <line x1="-5" y1="0" x2="5" y2="0" stroke="#60a5fa" stroke-width="1.2"/>
+                <line x1="0" y1="-5" x2="0" y2="5" stroke="#60a5fa" stroke-width="1.2"/>
+              </g>
+
+              <!-- Latest tracklet indicator dot -->
+              <circle id="trkDot" cx="110" cy="110" r="3" fill="#22c55e" style="display:none"/>
+            </svg>
+
+            <div class="kv">
+              <span class="k">RA (J2000)</span><span class="v" id="ptRa">-</span>
+              <span class="k">Dec (J2000)</span><span class="v" id="ptDec">-</span>
+              <span class="k">Az / El</span><span class="v" id="ptAzEl">-</span>
+              <span class="k">Field of View</span><span class="v" id="ptFov">-</span>
+              <span class="k">Pixel Scale</span><span class="v" id="ptScale">-</span>
+              <span class="k">Roll Angle</span><span class="v" id="ptRoll">-</span>
+              <span class="k">Sun Altitude</span><span class="v" id="ptSun">-</span>
+              <span class="k">Schedule</span><span class="v" id="ptSched">-</span>
+            </div>
+          </div>
+          <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--dim)" id="ptNote">
+            Fixed-mount zenith/configured pointing · dynamic tracking &amp; lens drift calibration pending
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 Technical Telemetry Cards -->
+    <div class="cards-4">
+      <!-- 1. Optics & Calibration -->
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Optics &amp; Calibration</span>
+          <span class="card-tag" id="calBadge">UNSOLVED</span>
+        </div>
+        <div class="card-body">
+          <div class="kv">
+            <span class="k">Sensor</span><span class="v" id="oSensor">-</span>
+            <span class="k">In-RAM Frame</span><span class="v" id="oFrame">-</span>
+            <span class="k">WCS Lock</span><span class="v" id="oWcs">-</span>
+            <span class="k">Plate RMS</span><span class="v" id="oRms">-</span>
+            <span class="k">Lens Model</span><span class="v" id="oLens">-</span>
+            <span class="k">SIP (a1 / a2)</span><span class="v" id="oSip">-</span>
+            <span class="k">Dark / Flat</span><span class="v" id="oCal">-</span>
+            <span class="k">Background</span><span class="v" id="oBg">-</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Pipeline & In-RAM Stacking -->
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Pipeline &amp; Stacking</span>
+          <span class="card-tag" id="pModeTag">-</span>
+        </div>
+        <div class="card-body">
+          <div class="kv">
+            <span class="k">Capture FPS</span><span class="v" id="cFps">-</span>
+            <span class="k">Reducer</span><span class="v" id="pBusy">-</span>
+            <span class="k">Last Reduce</span><span class="v" id="pTime">-</span>
+            <span class="k">Real-Time Ratio</span><span class="v" id="pRt">-</span>
+            <span class="k">Windows (ok/drop)</span><span class="v" id="pWinCnt">-</span>
+            <span class="k">Tracklets</span><span class="v ok" id="pTrk">0</span>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>Stack Batch</span><span id="pBatchTxt">0 / 0 f</span></div>
+            <div class="bar-track"><div class="bar-fill" id="pBatchBar"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Timing (I-05 Interface) -->
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Timing (I-05 Clock)</span>
+          <span class="card-tag" id="tSrc">-</span>
+        </div>
+        <div class="card-body">
+          <div class="kv">
+            <span class="k">Clock Sync</span><span class="v" id="tSync">-</span>
+            <span class="k">GNSS PPS</span><span class="v" id="tPps">-</span>
+            <span class="k">Stratum</span><span class="v" id="tStrat">-</span>
+            <span class="k">Offset</span><span class="v" id="tOff">-</span>
+            <span class="k">Jitter</span><span class="v" id="tJit">-</span>
+            <span class="k">Root Dist</span><span class="v" id="tRoot">-</span>
+            <span class="k">Health</span><span class="v" id="tDetail">-</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Compute & In-RAM Buffer -->
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Node Health &amp; RAM Buffer</span>
+          <span class="card-tag" id="hUp">-</span>
+        </div>
+        <div class="card-body">
+          <div class="kv">
+            <span class="k">CPU Temp / Throt</span><span class="v" id="hTemp">-</span>
+            <span class="k">Load Avg</span><span class="v" id="hLoad">-</span>
+            <span class="k">System RAM</span><span class="v" id="hRam">-</span>
+            <span class="k">Disk Free (/)</span><span class="v" id="hDisk">-</span>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>RAM Ring Buffer</span><span id="bTxt">0 MB · 0s</span></div>
+            <div class="bar-track"><div class="bar-fill ok" id="bBar"></div></div>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:8px">
+            <button class="sm" style="flex:1" onclick="dumpBuffer(5)">Dump 5s I-01 FITS</button>
+            <button class="sm" onclick="dumpBuffer(null)">All</button>
+          </div>
+          <div class="msg" id="dumpMsg"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Live Activity -->
+    <div class="split-2">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Recent Reduction Windows</span>
+          <span class="card-tag" id="winCountTag">0 total</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Frames</th><th>Stars</th><th>Reduce</th><th>RT</th><th>Tracklets</th><th>State</th></tr>
+            </thead>
+            <tbody id="ovWinRows"><tr><td colspan="7" class="dim">No windows processed yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Latest Detections &amp; TDM Spool</span>
+          <span class="card-tag" id="ovSpoolTag">0 items</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <table>
+            <thead>
+              <tr><th>Artifact / Object</th><th>Details</th><th>Output</th></tr>
+            </thead>
+            <tbody id="ovSpoolRows"><tr><td colspan="3" class="dim">No tracklets spooled yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOCUS BENCH TAB -->
+  <section id="tab-bench" class="tab">
+    <div class="bench-grid">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Live Focus Viewport</span>
+          <span style="display:flex;gap:4px">
+            <button class="sm" onclick="setPreview({crop_zoom:1})">Full 1×</button>
+            <button class="sm" onclick="setPreview({crop_zoom:2})">2× Crop</button>
+            <button class="sm" onclick="setPreview({crop_zoom:4})">4× 1:1</button>
+            <button class="sm" id="btnBenchGray" onclick="toggleGray()">Mono (NF)</button>
+          </span>
+        </div>
+        <div class="viewport" id="benchViewport" style="aspect-ratio:16/9">
+          <img id="benchImg" alt="Switch to Focus Bench or Start Pipeline to stream">
+          <div class="crosshair on"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">Sharpness Telemetry</span>
+          <button class="sm" onclick="peakSharp=1">Reset Peak</button>
+        </div>
+        <div class="card-body">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
+            <div class="big-num" id="bSharp">0.0</div>
+            <div class="mono dim" style="font-size:11px">PEAK <span class="warn" id="bPeak">0.0</span></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-track"><div class="bar-fill ok" id="bSharpBar"></div></div>
+          </div>
+          <div class="kv" style="margin-top:12px">
+            <span class="k">ISP FocusFoM</span><span class="v" id="bFom">-</span>
+            <span class="k">Exposure</span><span class="v" id="bExp">-</span>
+            <span class="k">Analogue Gain</span><span class="v" id="bGain">-</span>
+            <span class="k">Capture FPS</span><span class="v" id="bFps">-</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONFIG TAB -->
+  <section id="tab-config" class="tab">
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Node Configuration</span>
+        <span style="display:flex;gap:6px">
+          <button class="sm" onclick="toggleRawYaml()">Toggle Raw YAML</button>
+          <button class="sm btn-run" onclick="saveConfig()">Validate &amp; Save</button>
+        </span>
+      </div>
+      <div class="card-body">
+        <div id="formWrap">
+          <div class="cfg-section">
+            <h3>Node &amp; Site</h3>
+            <div class="form-grid">
+              <label class="field">Node ID<input id="f_node_id"></label>
+              <label class="field">Site Name<input id="f_site_name"></label>
+              <label class="field">Latitude (deg)<input id="f_lat" type="number" step="0.0001"></label>
+              <label class="field">Longitude (deg)<input id="f_lon" type="number" step="0.0001"></label>
+              <label class="field">Elevation (m)<input id="f_elev" type="number" step="1"></label>
+            </div>
+          </div>
+
+          <div class="cfg-section">
+            <h3>Camera &amp; Acquisition</h3>
+            <div class="form-grid">
+              <label class="field">Backend
+                <select id="f_cam_backend"><option value="picamera2">picamera2 (Pi 5 CSI)</option><option value="synthetic">synthetic (catalog sky)</option></select>
+              </label>
+              <label class="field">CSI Index (0=IMX462, 1=IMX585)<input id="f_cam_num" type="number" min="0" max="4"></label>
+              <label class="field">Frame Mode
+                <select id="f_frame_mode"><option value="bin2x2">bin2x2 (fast stacking)</option><option value="raw">raw (full sensor)</option></select>
+              </label>
+              <label class="field">Width<input id="f_width" type="number"></label>
+              <label class="field">Height<input id="f_height" type="number"></label>
+              <label class="field">FPS<input id="f_fps" type="number" step="0.5"></label>
+              <label class="field">Auto Exposure
+                <select id="f_ae"><option value="true">true</option><option value="false">false (manual)</option></select>
+              </label>
+              <label class="field">Exposure (µs)<input id="f_exp" type="number" step="100"></label>
+              <label class="field">Analogue Gain<input id="f_gain" type="number" step="0.5"></label>
+            </div>
+          </div>
+
+          <div class="cfg-section">
+            <h3>In-RAM Stacking &amp; Pipeline</h3>
+            <div class="form-grid">
+              <label class="field">Stack Window (s)<input id="f_win_s" type="number" step="0.5"></label>
+              <label class="field">Pipeline Mode
+                <select id="f_stack_mode">
+                  <option value="pipeline">pipeline (run_pipeline)</option>
+                  <option value="track_and_stack">track_and_stack</option>
+                  <option value="windowed">windowed</option>
+                </select>
+              </label>
+              <label class="field">Shift-and-Add Stacking
+                <select id="f_stacking_en"><option value="false">false (streak linker)</option><option value="true">true (blind track-and-stack)</option></select>
+              </label>
+              <label class="field">Shared Window WCS
+                <select id="f_shared_wcs"><option value="true">true (1x/window)</option><option value="false">false (per frame)</option></select>
+              </label>
+              <label class="field">Seed Binning<input id="f_seed_bin" type="number" min="1" max="8"></label>
+              <label class="field">Max Velocity (px/s)<input id="f_vmax" type="number" step="20"></label>
+              <label class="field">Velocity Step (px/s)<input id="f_vstep" type="number" step="10"></label>
+              <label class="field">Max Queued Windows<input id="f_max_q" type="number" min="1" max="16"></label>
+            </div>
+          </div>
+
+          <div class="cfg-section">
+            <h3>Pointing, Schedule &amp; RAM Buffer</h3>
+            <div class="form-grid">
+              <label class="field">Explicit Pointing Hint
+                <select id="f_ptr_on"><option value="false">false (zenith)</option><option value="true">true (fixed RA/Dec)</option></select>
+              </label>
+              <label class="field">Pointing RA (deg)<input id="f_ptr_ra" type="number" step="0.1"></label>
+              <label class="field">Pointing Dec (deg)<input id="f_ptr_dec" type="number" step="0.1"></label>
+              <label class="field">Pixel Scale (″/px)<input id="f_ptr_scale" type="number" step="0.1"></label>
+              <label class="field">Schedule Mode
+                <select id="f_sched_mode"><option value="manual">manual</option><option value="always">always</option><option value="twilight">twilight</option></select>
+              </label>
+              <label class="field">Sun Alt Limit (deg)<input id="f_sun_lim" type="number" step="1"></label>
+              <label class="field">RAM Buffer Retention (s)<input id="f_buf_s" type="number" step="5"></label>
+              <label class="field">RAM Buffer Max (MB)<input id="f_buf_mb" type="number" step="32"></label>
+              <label class="field">Save FITS on Detection
+                <select id="f_save_fits"><option value="false">false</option><option value="true">true</option></select>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div id="yamlWrap" style="display:none">
+          <textarea id="rawYaml"></textarea>
+        </div>
+        <div class="msg" id="cfgMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SPOOL TAB -->
+  <section id="tab-spool" class="tab">
+    <div class="card" style="margin-bottom:12px">
+      <div class="card-hdr">
+        <span class="card-title">Spooled Outputs (CCSDS TDM / I-02 JSON / I-01 FITS)</span>
+        <span class="card-tag" id="spInfo">-</span>
+      </div>
+      <div class="card-body" style="padding:0">
+        <table>
+          <thead><tr><th>Type</th><th>File</th><th>Size</th><th>Action</th></tr></thead>
+          <tbody id="spoolRows"><tr><td colspan="4" class="dim">Spool is empty</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Recent I-02 Astrometric Tracklet Records</span>
+      </div>
+      <div class="card-body" style="padding:0">
+        <table>
+          <thead><tr><th>Object</th><th>Node</th><th>UTC (MJD)</th><th>RA (deg)</th><th>Dec (deg)</th><th>Sigma RA/Dec (″)</th></tr></thead>
+          <tbody id="recRows"><tr><td colspan="6" class="dim">No detections yet</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+let currentCfg = null;
+let rawYamlMode = false;
+let peakSharp = 1;
+let grayState = false;
+let activeTab = 'overview';
+let overviewStreamOn = true;
+let activeSource = 'hardware';
+let currentMode = 'IDLE';
+
+function updateStreamBinding() {
+  const ovImg = document.getElementById('ovImg');
+  const benchImg = document.getElementById('benchImg');
+  const ph = document.getElementById('ovPlaceholder');
+  const streaming = currentMode === 'BENCH' || currentMode === 'RUNNING';
+
+  if (activeTab === 'overview' && overviewStreamOn && streaming) {
+    if (!ovImg.getAttribute('src')) ovImg.src = '/stream.mjpg?ov=' + Date.now();
+    ph.style.display = 'none';
+  } else {
+    ovImg.removeAttribute('src');
+    ph.style.display = activeTab === 'overview' ? 'block' : 'none';
+  }
+
+  if (activeTab === 'bench' && streaming) {
+    if (!benchImg.getAttribute('src')) benchImg.src = '/stream.mjpg?b=' + Date.now();
+  } else {
+    benchImg.removeAttribute('src');
+  }
+}
+
+function toggleOverviewStream() {
+  overviewStreamOn = !overviewStreamOn;
+  document.getElementById('btnOvStream').textContent = overviewStreamOn ? 'Stream: ON' : 'Stream: OFF';
+  updateStreamBinding();
+}
+
+function showTab(name, btn) {
+  activeTab = name;
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('on'));
+  document.querySelectorAll('nav button').forEach(el => el.classList.remove('tab-on'));
+  document.getElementById('tab-' + name).classList.add('on');
+  btn.classList.add('tab-on');
+  updateStreamBinding();
+  if (name === 'config') loadConfig();
+  if (name === 'spool') refreshSpool();
+}
+
+async function setMode(mode) {
+  await fetch('/api/mode', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({mode})
+  });
+  await refreshAll();
+}
+
+async function toggleSynthetic() {
+  const next = activeSource === 'synthetic' ? 'hardware' : 'synthetic';
+  await fetch('/api/source', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({source: next, auto_start: true})
+  });
+  peakSharp = 1;
+  await refreshAll();
+  if (activeTab === 'config') loadConfig();
+}
+
+async function setPreview(opts) {
+  const r = await fetch('/api/preview', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(opts)
+  });
+  const d = await r.json();
+  grayState = !!d.grayscale;
+  document.getElementById('btnOvGray').classList.toggle('active', grayState);
+  document.getElementById('btnBenchGray').classList.toggle('active', grayState);
+  const px = (d.crop_zoom || 1) > 1;
+  document.getElementById('ovViewport').classList.toggle('pixelated', px);
+  document.getElementById('benchViewport').classList.toggle('pixelated', px);
+}
+
+function toggleGray() { setPreview({grayscale: !grayState}); }
+
+async function dumpBuffer(lastSeconds) {
+  const el = document.getElementById('dumpMsg');
+  el.textContent = 'Writing I-01 FITS clip...';
+  const r = await fetch('/api/buffer/dump', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({last_seconds: lastSeconds})
+  });
+  const d = await r.json();
+  el.textContent = d.error ? ('Error: ' + d.error) : `Saved ${d.frames} frames`;
+}
+
+function toggleRawYaml() {
+  rawYamlMode = !rawYamlMode;
+  document.getElementById('formWrap').style.display = rawYamlMode ? 'none' : 'block';
+  document.getElementById('yamlWrap').style.display = rawYamlMode ? 'block' : 'none';
+}
+
+async function loadConfig() {
+  const r = await fetch('/api/config');
+  const d = await r.json();
+  currentCfg = d.config;
+  document.getElementById('rawYaml').value = d.yaml;
+  const c = d.config;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
+  set('f_node_id', c.node_id);
+  set('f_site_name', c.site.name);
+  set('f_lat', c.site.latitude_deg);
+  set('f_lon', c.site.longitude_deg);
+  set('f_elev', c.site.elevation_m);
+  set('f_cam_backend', c.camera.backend);
+  set('f_cam_num', c.camera.camera_num);
+  set('f_frame_mode', c.camera.frame_mode);
+  set('f_width', c.camera.width);
+  set('f_height', c.camera.height);
+  set('f_fps', c.camera.fps);
+  set('f_ae', c.camera.ae_enable);
+  set('f_exp', c.camera.exposure_us);
+  set('f_gain', c.camera.analogue_gain);
+  set('f_win_s', c.stack.window_seconds);
+  set('f_stack_mode', c.stack.mode);
+  set('f_stacking_en', c.stack.stacking_enabled);
+  set('f_shared_wcs', c.stack.shared_window_wcs);
+  set('f_seed_bin', c.stack.seed_binning);
+  set('f_vmax', c.stack.velocity_max_px_s);
+  set('f_vstep', c.stack.velocity_step_px_s);
+  set('f_max_q', c.stack.max_queued_windows);
+  set('f_sched_mode', c.schedule.mode);
+  set('f_sun_lim', c.schedule.sun_altitude_limit_deg);
+  set('f_buf_s', c.buffer.retention_seconds);
+  set('f_buf_mb', c.buffer.max_ram_mb);
+  set('f_save_fits', c.buffer.save_fits_on_detection);
+  set('f_ptr_on', c.stack.pointing.enabled);
+  set('f_ptr_ra', c.stack.pointing.ra_deg);
+  set('f_ptr_dec', c.stack.pointing.dec_deg);
+  set('f_ptr_scale', c.stack.pointing.pixel_scale_arcsec);
+}
+
+async function saveConfig() {
+  const msg = document.getElementById('cfgMsg');
+  let payload;
+  if (rawYamlMode) {
+    payload = {yaml: document.getElementById('rawYaml').value};
+  } else {
+    const c = structuredClone(currentCfg);
+    const val = id => document.getElementById(id).value;
+    c.node_id = val('f_node_id');
+    c.site.name = val('f_site_name');
+    c.site.latitude_deg = +val('f_lat');
+    c.site.longitude_deg = +val('f_lon');
+    c.site.elevation_m = +val('f_elev');
+    c.camera.backend = val('f_cam_backend');
+    c.camera.camera_num = +val('f_cam_num');
+    c.camera.frame_mode = val('f_frame_mode');
+    c.camera.width = +val('f_width');
+    c.camera.height = +val('f_height');
+    c.camera.fps = +val('f_fps');
+    c.camera.ae_enable = val('f_ae') === 'true';
+    c.camera.exposure_us = +val('f_exp');
+    c.camera.analogue_gain = +val('f_gain');
+    c.stack.window_seconds = +val('f_win_s');
+    c.stack.mode = val('f_stack_mode');
+    c.stack.stacking_enabled = val('f_stacking_en') === 'true';
+    c.stack.shared_window_wcs = val('f_shared_wcs') === 'true';
+    c.stack.seed_binning = +val('f_seed_bin');
+    c.stack.velocity_max_px_s = +val('f_vmax');
+    c.stack.velocity_step_px_s = +val('f_vstep');
+    c.stack.max_queued_windows = +val('f_max_q');
+    c.schedule.mode = val('f_sched_mode');
+    c.schedule.sun_altitude_limit_deg = +val('f_sun_lim');
+    c.buffer.retention_seconds = +val('f_buf_s');
+    c.buffer.max_ram_mb = +val('f_buf_mb');
+    c.buffer.save_fits_on_detection = val('f_save_fits') === 'true';
+    c.stack.pointing.enabled = val('f_ptr_on') === 'true';
+    c.stack.pointing.ra_deg = +val('f_ptr_ra');
+    c.stack.pointing.dec_deg = +val('f_ptr_dec');
+    c.stack.pointing.pixel_scale_arcsec = +val('f_ptr_scale');
+    payload = {config: c};
+  }
+  const r = await fetch('/api/config', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const d = await r.json();
+  if (d.error) {
+    msg.className = 'msg bad';
+    msg.textContent = 'Validation error: ' + d.error;
+  } else {
+    msg.className = 'msg ok';
+    msg.textContent = 'Configuration saved and reloaded.';
+    currentCfg = d.config;
+    document.getElementById('rawYaml').value = d.yaml;
+  }
+}
+
+function polarToXY(azDeg, elDeg) {
+  const clampedEl = Math.max(0, Math.min(90, elDeg));
+  const r = ((90 - clampedEl) / 90) * 92;
+  // Sky dome: N up (0 deg), E left (90 deg)
+  const rad = (azDeg * Math.PI) / 180;
+  return [110 - r * Math.sin(rad), 110 - r * Math.cos(rad)];
+}
+
+async function refreshSpool() {
+  const r = await fetch('/api/spool');
+  const d = await r.json();
+  document.getElementById('spInfo').textContent = `${d.used_mb} MB · ${d.directory}`;
+  const tbody = document.getElementById('spoolRows');
+  tbody.innerHTML = d.items.length === 0
+    ? '<tr><td colspan="4" class="dim">Spool is empty</td></tr>'
+    : d.items.map(it => {
+        const dl = (it.kind === 'tdm' || it.kind === 'i02')
+          ? `<a href="/api/spool/download/${it.kind}/${encodeURIComponent(it.name)}" download>Download</a>`
+          : `${it.files || 0} FITS`;
+        return `<tr><td>${it.kind.toUpperCase()}</td><td>${it.name}</td><td>${(it.bytes/1e3).toFixed(1)} KB</td><td>${dl}</td></tr>`;
+      }).join('');
+  return d;
+}
+
+async function refreshAll() {
+  try {
+    const [hr, wr, sr] = await Promise.all([
+      fetch('/api/health'),
+      fetch('/api/windows'),
+      fetch('/api/spool')
+    ]);
+    const h = await hr.json();
+    const w = await wr.json();
+    const sp = await sr.json();
+
+    currentMode = h.mode;
+    activeSource = h.active_source;
+    updateStreamBinding();
+
+    // Header
+    document.getElementById('hdrNode').textContent = h.node_id;
+    const modePill = document.getElementById('hdrMode');
+    modePill.className = 'pill ' + h.mode;
+    document.getElementById('hdrModeTxt').textContent = h.mode;
+    document.getElementById('hdrErr').textContent = h.last_error || '';
+    document.getElementById('hdrUtc').textContent = `${(h.utc_iso || '').slice(0, 19).replace('T', ' ')} UTC · MJD ${h.utc_mjd}`;
+
+    const srcPill = document.getElementById('hdrSource');
+    const synthBtn = document.getElementById('btnSynth');
+    if (activeSource === 'synthetic') {
+      srcPill.className = 'pill SYNTH';
+      srcPill.textContent = 'SYNTHETIC DATA';
+      synthBtn.className = 'btn-synth on';
+      synthBtn.textContent = 'Synthetic Data: ON (Switch to IMX462)';
+    } else {
+      srcPill.className = 'pill HW';
+      srcPill.textContent = (h.camera.instrume || 'IMX462').toUpperCase();
+      synthBtn.className = 'btn-synth';
+      synthBtn.textContent = 'Synthetic Data';
+    }
+
+    // Stream HUD
+    const live = h.mode === 'BENCH' || h.mode === 'RUNNING';
+    document.getElementById('streamLed').style.background = live ? 'var(--ok)' : 'var(--dim)';
+    const res = h.camera.effective_resolution || [0, 0];
+    document.getElementById('ovHudLeft').textContent =
+      `sensor: ${h.camera.instrume} | ${res[0]}×${res[1]} ${h.camera.bit_depth}-bit (${h.camera.frame_mode})`;
+    document.getElementById('ovHudRight').textContent =
+      `fps: ${h.camera.measured_fps}/${h.camera.target_fps} | exp: ${h.camera.exposure_us}µs | gain: ${h.camera.analogue_gain}×`;
+
+    // Pointing & Sky Dome
+    const op = h.optics;
+    const pt = op.pointing;
+    const cal = op.calibration;
+    document.getElementById('ptSourceTag').textContent = pt.source;
+    document.getElementById('ptRa').textContent = `${pt.ra_deg.toFixed(3)}°`;
+    document.getElementById('ptDec').textContent = `${pt.dec_deg >= 0 ? '+' : ''}${pt.dec_deg.toFixed(3)}°`;
+    document.getElementById('ptAzEl').textContent = `${pt.az_deg.toFixed(1)}° / ${pt.el_deg.toFixed(1)}°`;
+    document.getElementById('ptFov').textContent = `${op.fov_deg[0]}° × ${op.fov_deg[1]}°`;
+    document.getElementById('ptScale').textContent = `${op.pixel_scale_arcsec}″/px`;
+    document.getElementById('ptRoll').textContent = cal.roll_deg != null ? `${cal.roll_deg}°` : 'unsolved';
+    const sunAlt = h.schedule.sun_altitude_deg;
+    const sunEl = document.getElementById('ptSun');
+    sunEl.textContent = `${sunAlt}° (lim ${h.schedule.sun_altitude_limit_deg}°)`;
+    sunEl.className = 'v ' + (sunAlt <= h.schedule.sun_altitude_limit_deg ? 'ok' : 'warn');
+    document.getElementById('ptSched').textContent = h.schedule.mode;
+
+    const [bx, by] = polarToXY(pt.az_deg, pt.el_deg);
+    document.getElementById('boreMarker').setAttribute('transform', `translate(${bx.toFixed(1)},${by.toFixed(1)})`);
+    const sunG = document.getElementById('sunMarker');
+    const [sx, sy] = polarToXY(180, Math.max(0, sunAlt));
+    sunG.setAttribute('transform', `translate(${sx.toFixed(1)},${sy.toFixed(1)})`);
+    sunG.style.opacity = sunAlt >= 0 ? '1' : '0.3';
+    const trkDot = document.getElementById('trkDot');
+    if (h.pipeline.tracklets_total > 0) {
+      trkDot.setAttribute('cx', (bx + 6).toFixed(1));
+      trkDot.setAttribute('cy', (by - 4).toFixed(1));
+      trkDot.style.display = 'block';
+    } else {
+      trkDot.style.display = 'none';
+    }
+
+    // Optics & Calibration Card
+    const calBadge = document.getElementById('calBadge');
+    calBadge.textContent = cal.wcs_solved ? 'WCS LOCKED' : 'UNSOLVED';
+    calBadge.className = 'card-tag ' + (cal.wcs_solved ? 'ok' : 'dim');
+    document.getElementById('oSensor').textContent = `${h.camera.instrume} · ${h.camera.bit_depth}b`;
+    document.getElementById('oFrame').textContent = `${res[0]}×${res[1]} (${h.camera.frame_mode})`;
+    const wcsEl = document.getElementById('oWcs');
+    wcsEl.textContent = cal.wcs_solved ? `LOCKED (${cal.n_stars} stars)` : 'pending sky solve';
+    wcsEl.className = 'v ' + (cal.wcs_solved ? 'ok' : 'dim');
+    const rmsEl = document.getElementById('oRms');
+    if (cal.rms_arcsec != null) {
+      rmsEl.textContent = `${cal.rms_arcsec}″ ${cal.accuracy_ok ? '(PASS)' : '(FLAG)'}`;
+      rmsEl.className = 'v ' + (cal.accuracy_ok ? 'ok' : 'warn');
+    } else {
+      rmsEl.textContent = '—';
+      rmsEl.className = 'v dim';
+    }
+    document.getElementById('oLens').textContent = cal.lens_model;
+    document.getElementById('oSip').textContent = `${cal.sip_a1} / ${cal.sip_a2}`;
+    document.getElementById('oCal').textContent = `${cal.dark_frame} / ${cal.flat_frame}`;
+    document.getElementById('oBg').textContent = cal.background;
+
+    // Pipeline Card
+    const p = h.pipeline;
+    document.getElementById('pModeTag').textContent = p.stacking_enabled ? 'STACK+STREAK' : 'STREAK';
+    document.getElementById('cFps').textContent = `${h.camera.measured_fps} / ${h.camera.target_fps}`;
+    const busyEl = document.getElementById('pBusy');
+    busyEl.textContent = p.reducing_active ? `REDUCING (${p.reducing_elapsed_s}s)` : 'idle';
+    busyEl.className = 'v ' + (p.reducing_active ? 'warn' : 'ok');
+    const lw = p.last_window;
+    document.getElementById('pTime').textContent = lw ? `${lw.reduce_duration_s} s` : '—';
+    const rtEl = document.getElementById('pRt');
+    if (lw) {
+      rtEl.textContent = `${lw.realtime_ratio}×`;
+      rtEl.className = 'v ' + (lw.realtime_ratio <= 1.0 ? 'ok' : 'warn');
+    } else {
+      rtEl.textContent = '—';
+      rtEl.className = 'v dim';
+    }
+    document.getElementById('pWinCnt').textContent = `${p.windows_processed} / ${p.windows_dropped}`;
+    document.getElementById('pTrk').textContent = p.tracklets_total;
+    const batchPct = p.window_target_frames > 0 ? Math.min(100, (p.current_batch_frames / p.window_target_frames) * 100) : 0;
+    document.getElementById('pBatchTxt').textContent = `${p.current_batch_frames} / ${p.window_target_frames} f (${p.window_seconds}s)`;
+    document.getElementById('pBatchBar').style.width = batchPct.toFixed(1) + '%';
+
+    // Timing Card
+    const t = h.timing;
+    document.getElementById('tSrc').textContent = t.source;
+    const tSync = document.getElementById('tSync');
+    tSync.textContent = t.synchronized ? 'LOCKED' : 'UNSYNCED';
+    tSync.className = 'v ' + (t.synchronized ? 'ok' : 'bad');
+    const tPps = document.getElementById('tPps');
+    tPps.textContent = t.pps_locked ? 'LOCKED (I-05)' : 'UNWIRED (NTP)';
+    tPps.className = 'v ' + (t.pps_locked ? 'ok' : 'dim');
+    document.getElementById('tStrat').textContent = t.stratum ?? '—';
+    document.getElementById('tOff').textContent = t.offset_ms != null ? `${t.offset_ms.toFixed(2)} ms` : '—';
+    document.getElementById('tJit').textContent = t.jitter_ms != null ? `${t.jitter_ms.toFixed(2)} ms` : '—';
+    document.getElementById('tRoot').textContent = t.root_distance_ms != null ? `${t.root_distance_ms.toFixed(2)} ms` : '—';
+    const td = document.getElementById('tDetail');
+    td.textContent = t.healthy ? 'NOMINAL' : 'DEGRADED';
+    td.className = 'v ' + (t.healthy ? 'ok' : 'warn');
+
+    // Host & Buffer Card
+    const host = h.host;
+    const b = h.buffer;
+    document.getElementById('hUp').textContent = `up ${Math.floor(h.uptime_s)}s`;
+    const tempEl = document.getElementById('hTemp');
+    tempEl.textContent = `${host.cpu_temp_c ?? '-'}°C · ${host.throttled ?? '-'}`;
+    tempEl.className = 'v ' + ((host.cpu_temp_c || 0) < 75 && host.throttled === '0x0' ? 'ok' : 'warn');
+    document.getElementById('hLoad').textContent = (host.load_avg || []).join(' ');
+    document.getElementById('hRam').textContent = host.memory.total_mb ? `${(host.memory.used_mb/1024).toFixed(1)} / ${(host.memory.total_mb/1024).toFixed(1)} GB` : '—';
+    document.getElementById('hDisk').textContent = `${host.disk_root.free_gb} GB`;
+    const bPct = b.max_ram_mb > 0 ? Math.min(100, (b.used_mb / b.max_ram_mb) * 100) : 0;
+    document.getElementById('bTxt').textContent = `${b.used_mb}/${b.max_ram_mb} MB · ${b.span_seconds}s`;
+    document.getElementById('bBar').style.width = bPct.toFixed(1) + '%';
+
+    // Focus bench stats
+    const s = h.camera.sharpness || 0;
+    if (s > peakSharp) peakSharp = s;
+    document.getElementById('bSharp').textContent = s.toFixed(1);
+    document.getElementById('bPeak').textContent = peakSharp.toFixed(1);
+    document.getElementById('bSharpBar').style.width = Math.min(100, (s / Math.max(peakSharp, 1)) * 100).toFixed(1) + '%';
+    document.getElementById('bFom').textContent = h.camera.focus_fom;
+    document.getElementById('bExp').textContent = `${h.camera.exposure_us} µs`;
+    document.getElementById('bGain').textContent = `${h.camera.analogue_gain}×`;
+    document.getElementById('bFps').textContent = `${h.camera.measured_fps}`;
+
+    // Bottom windows table
+    document.getElementById('winCountTag').textContent = `${p.windows_processed} processed`;
+    const ovWin = document.getElementById('ovWinRows');
+    ovWin.innerHTML = w.windows.length === 0
+      ? '<tr><td colspan="7" class="dim">No windows processed yet</td></tr>'
+      : w.windows.slice(0, 6).map(x =>
+          `<tr><td>#${x.window_id}</td><td>${x.n_frames}</td><td>${x.star_matches ?? '-'}</td>` +
+          `<td>${x.reduce_duration_s}s</td><td class="${x.realtime_ratio <= 1 ? 'ok' : 'warn'}">${x.realtime_ratio}×</td>` +
+          `<td class="${x.tracklet_count > 0 ? 'ok' : 'dim'}">${x.tracklet_count}</td>` +
+          `<td>${x.error ? '<span class="bad">err</span>' : '<span class="ok">ok</span>'}</td></tr>`
+        ).join('');
+
+    // Bottom spool/detections table
+    document.getElementById('ovSpoolTag').textContent = `${sp.items.length} items · ${sp.used_mb} MB`;
+    const ovSp = document.getElementById('ovSpoolRows');
+    ovSp.innerHTML = sp.items.length === 0
+      ? '<tr><td colspan="3" class="dim">No tracklets spooled yet</td></tr>'
+      : sp.items.slice(0, 6).map(it => {
+          const dl = (it.kind === 'tdm' || it.kind === 'i02')
+            ? `<a href="/api/spool/download/${it.kind}/${encodeURIComponent(it.name)}" download>${it.kind.toUpperCase()}</a>`
+            : `${it.files || 0} FITS`;
+          return `<tr><td>${it.name}</td><td class="dim">${(it.bytes/1e3).toFixed(1)} KB</td><td>${dl}</td></tr>`;
+        }).join('');
+
+    if (activeTab === 'spool') {
+      const rbody = document.getElementById('recRows');
+      rbody.innerHTML = w.records.length === 0
+        ? '<tr><td colspan="6" class="dim">No detections yet</td></tr>'
+        : w.records.slice(0, 30).map(r =>
+            `<tr><td>${r.object_id}</td><td>${r.node_id}</td><td>${Number(r.utc).toFixed(6)}</td>` +
+            `<td>${Number(r.ra).toFixed(4)}</td><td>${Number(r.dec).toFixed(4)}</td>` +
+            `<td>${Number(r.sigma_ra).toFixed(1)} / ${Number(r.sigma_dec).toFixed(1)}</td></tr>`
+          ).join('');
+    }
+  } catch (e) {}
+}
+
+loadConfig();
+refreshAll();
+setInterval(refreshAll, 1000);
+</script>
+</body>
+</html>
